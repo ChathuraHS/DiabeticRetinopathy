@@ -26,6 +26,20 @@ These are the values currently recorded in the local `reports/*_metrics.csv` and
 
 The training pipeline treats grades 0–4 as an ordinal regression target, uses a Smooth L1 loss and softened class-balanced sampling, tunes hyperparameters with Optuna, and selects grade thresholds on the validation set using quadratic weighted kappa (QWK). CUDA mixed precision is used when available. Evaluation uses four horizontal/vertical flip views by default; pass `--no-tta` to disable test-time augmentation.
 
+## Explainability (Grad-CAM)
+
+`src/explainability.py` adds Grad-CAM heatmaps for the existing ResNet18 and EfficientNet-B0 checkpoints, with no retraining. `src/misclassification.py` analyses errors from the existing `reports/<model>_test_predictions.csv`, and `notebooks/03_model_explainability.ipynb` shows the results. Outputs go to the Git-ignored `reports/explainability/`.
+
+```bash
+python src/explain.py calibrate --model efficientnet_b0   # fit pseudo-probability temperature on VALIDATION data
+python src/explain.py image --model efficientnet_b0 --image <processed-image.jpg> [--target-class 2]
+python src/explain.py analyze --model efficientnet_b0     # misclassification analysis + figures
+```
+
+The models output a single severity score (no softmax), so the five-class probabilities shown are approximate ordinal pseudo-probabilities. Grad-CAM shows model attention, not confirmed lesions, and is not clinical validation. See [docs/explainability.md](docs/explainability.md) for the method, chosen layers and limitations. Settings are in `configs/explainability.json`; set `DR_PROJECT_ROOT` to override the data location.
+
+Run the tests with `python -m pytest` (synthetic data only; GPU tests run only when CUDA is available).
+
 ## Data
 
 The dataset and downloaded archives are not included. Obtain the fundus images and labels from an authorized source and follow its access and redistribution terms. Do not commit the source images, labels, or downloaded archives.
@@ -50,10 +64,10 @@ The scripts create split manifests under `data/splits/` and processed images und
 Use Python 3 and install PyTorch and torchvision for your hardware using the [official PyTorch installation selector](https://pytorch.org/get-started/locally/). Install the remaining packages:
 
 ```bash
-python -m pip install pandas Pillow tqdm scikit-learn matplotlib opencv-python numpy optuna seaborn
+python -m pip install -r requirements.txt
 ```
 
-There is no dependency lockfile yet. From the repository root, run the scripts in order:
+Versions are not pinned yet. From the repository root, run the scripts in order:
 
 ```bash
 python scripts/01_audit.py

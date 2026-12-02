@@ -1,0 +1,29 @@
+{
+    "project_root": "D:\\DiabeticRetinopathy",
+    "paths": {
+        "splits_dir": "data/splits",
+        "models_dir": "models",
+        "reports_dir": "reports",
+        "output_dir": "reports/explainability",
+        "processed_metadata": "reports/processed_metadata.csv"
+    },
+    "class_names": ["No DR", "Mild", "Moderate", "Severe", "Proliferative"],
+    "target_layer_overrides": {},
+    "tta": true,
+    "batch_size": 8,
+    "overlay": {
+        "alpha": 0.4,
+        "colormap": "jet"
+    },
+    "analysis": {
+        "referable_grade": 2,
+        "low_margin": 0.15,
+        "low_probability": 0.5,
+        "retina_intensity_threshold": 15,
+        "edge_band_fraction": 0.05,
+        "outside_retina_attention": 0.2,
+        "edge_attention": 0.5,
+        "examples_per_category": 4,
+        "random_seed": 42
+    }
+}

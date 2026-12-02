@@ -1,0 +1,14 @@
+# Install PyTorch and torchvision first, using the selector at https://pytorch.org/get-started/locally/
+pandas
+Pillow
+tqdm
+scikit-learn
+scipy
+matplotlib
+opencv-python
+numpy
+optuna
+seaborn
+pytest
+# Only needed to run the notebooks
+ipykernel
