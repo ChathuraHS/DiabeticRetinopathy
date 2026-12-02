@@ -38,7 +38,48 @@ python src/explain.py analyze --model efficientnet_b0     # misclassification an
 
 The models output a single severity score (no softmax), so the five-class probabilities shown are approximate ordinal pseudo-probabilities. Grad-CAM shows model attention, not confirmed lesions, and is not clinical validation. See [docs/explainability.md](docs/explainability.md) for the method, chosen layers and limitations. Settings are in `configs/explainability.json`; set `DR_PROJECT_ROOT` to override the data location.
 
-Run the tests with `python -m pytest` (synthetic data only; GPU tests run only when CUDA is available).
+## Python SDK
+
+`sdk/` contains an installable package, `diabetic_retinopathy`, for using the trained model from other Python code. It reuses the project's `src/` code (model loading, preprocessing, ordinal probabilities, Grad-CAM) and does not copy it, so keep the repository checkout available (or set `DR_SRC_DIR` to its `src/` folder).
+
+```bash
+# Install PyTorch first (https://pytorch.org) if you want GPU support
+pip install -e ./sdk[inference]
+```
+
+```python
+from diabetic_retinopathy import DRClient, DRError
+
+client = DRClient(model_path="models/efficientnet_b0/best_model.pth")   # device="auto" | "cpu" | "cuda"
+result = client.predict("retina.png")        # PredictionResult
+explanation = client.explain("retina.png")   # ExplanationResult (heatmap, overlay, prediction)
+explanation.save_overlay("overlay.png")
+info = client.get_model_info()               # ModelInfo
+```
+
+- **`predict`** returns the grade, grade name, severity score, approximate class probabilities, confidence, model ID and inference metadata.
+- **`explain`** returns the prediction, Grad-CAM heatmap (`float32`, 0 to 1), overlay and metadata. `target_class=0..4` explains a specific grade.
+- **`get_model_info`** returns the architecture, model version (checkpoint hash), classes, input size (3×640×640), preprocessing settings, thresholds and supported functionality.
+- The model is loaded once when `DRClient` is created. Use `with DRClient(...) as client:` or `client.close()` to free GPU memory. A client is not thread-safe.
+- Probabilities and confidence need the validation calibration from `python src/explain.py calibrate --model <name>` (found automatically next to the checkpoint or in `reports/explainability/`). Without it they are `None`. They are approximate ordinal pseudo-probabilities from one regression score, not classifier probabilities.
+- Inputs are checked first: `.jpg`, `.jpeg` and `.png` only, file must exist, be non-empty, decodable, at least 64 px per side and at most 50 MB. Problems raise subclasses of `DRError` (`ImageNotFoundError`, `UnsupportedImageFormatError`, `CorruptedImageError`, `ImageSizeError`, `InvalidImagePathError`, `ModelLoadError`, `InvalidArgumentError`, `InferenceError`, ...). Image contents, paths and predictions are never logged.
+- Importing the SDK does not import PyTorch. Creating a `DRClient` does, and raises `DependencyError` if packages are missing.
+- Limitation: training used offline-preprocessed 640×640 JPEGs (`scripts/03_preprocess.py`). The SDK applies the runtime steps (`crop_retina`, Ben Graham, normalisation) directly to the image you give it, so small differences from training inputs are possible. Predictions are educational outputs, not diagnoses.
+
+See [examples/sdk_usage.py](examples/sdk_usage.py) for a complete script. Nothing is published to PyPI.
+
+## REST API
+
+`api/` is a FastAPI service that wraps the SDK (no separate prediction pipeline). The model is loaded once at startup. Endpoints: `GET /health`, `GET /api/v1/model`, `GET /api/v1/grades`, `POST /api/v1/predict` and `POST /api/v1/explain` (multipart image upload; Grad-CAM images are returned as base64 PNGs).
+
+```bash
+pip install -e ./sdk[inference]
+pip install -r api/requirements.txt
+cd api                                  # must be the api/ folder
+uvicorn app.main:app --reload
+```
+
+Then open <http://127.0.0.1:8000/docs> for Swagger UI, or try `curl -X POST -F "file=@retina.png" http://127.0.0.1:8000/api/v1/predict`. Configuration uses `DR_API_*` environment variables (model path, device, upload limit, CORS origins, logging). See [api/README.md](api/README.md) for all settings, error formats, curl and Python examples, and limitations. The API has no authentication, runs one inference at a time, and never logs images or predictions. Outputs are educational, not diagnoses.
 
 ## Data
 

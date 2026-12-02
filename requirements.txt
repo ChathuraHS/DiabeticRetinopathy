@@ -9,6 +9,5 @@ opencv-python
 numpy
 optuna
 seaborn
-pytest
 # Only needed to run the notebooks
 ipykernel

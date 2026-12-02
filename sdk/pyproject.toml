@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diabetic-retinopathy-sdk"
+version = "0.1.0"
+description = "Python SDK for the educational Diabetic Retinopathy grading project (not a medical device)."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy", "Pillow"]
+
+[project.optional-dependencies]
+# Needed to create a DRClient. Install the CUDA build of PyTorch first (https://pytorch.org)
+# if you want GPU inference.
+inference = [
+    "torch",
+    "torchvision",
+    "opencv-python",
+    "pandas",
+    "scikit-learn",
+    "scipy",
+    "matplotlib",
+    "optuna",
+    "tqdm",
+]
+
+[tool.setuptools.packages.find]
+include = ["diabetic_retinopathy*"]

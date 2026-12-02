@@ -1,0 +1,6 @@
+# Install the SDK first (it brings PyTorch and the model code requirements):
+#   pip install -e ./sdk[inference]
+fastapi
+uvicorn
+python-multipart
+pydantic-settings

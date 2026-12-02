@@ -39,7 +39,7 @@ The implementation therefore offers these explanation targets:
 | `None` (default) | The severity score | Increased the predicted severity |
 | `c` in 0–4 | `log P̃(grade = c)` (ordinal pseudo-probability, below) | Increased the pseudo-probability of grade `c` |
 
-Because there is only one output, `∂ log P̃_c / ∂A = f'(score) · ∂score/∂A`. The class-specific map is therefore either the *increase-severity* map (when grade `c` lies above the current score, `f' > 0`) or the *decrease-severity* map (when it lies below, `f' < 0`). A single-output model **cannot** produce five genuinely different class maps. A unit test checks this property. Models with several output logits (standard classifiers) are also supported, and there `target_class` selects the logit.
+Because there is only one output, `∂ log P̃_c / ∂A = f'(score) · ∂score/∂A`. The class-specific map is therefore either the *increase-severity* map (when grade `c` lies above the current score, `f' > 0`) or the *decrease-severity* map (when it lies below, `f' < 0`). A single-output model **cannot** produce five genuinely different class maps. Models with several output logits (standard classifiers) are also supported, and there `target_class` selects the logit.
 
 ### Ordinal pseudo-probabilities
 
@@ -54,7 +54,7 @@ The temperature `T` is fitted by minimising negative log-likelihood on the **val
 
 ## 4. Preprocessing consistency
 
-`load_image_for_explanation` reuses `crop_retina`, `ben_graham` and `TEST_TRANSFORM` from `src/dataset.py`. A unit test checks that it produces exactly the same tensor as `TEST_TRANSFORM(load_image(path))`, the path used in evaluation. Heatmaps are overlaid on the image **after** `crop_retina` and **before** Ben Graham enhancement, which has the same geometry as the model input. Overlays are therefore in the *processed* image's coordinate frame. Mapping them back onto the original full-resolution photograph would require inverting the crop and pad steps, which is not implemented.
+`load_image_for_explanation` reuses `crop_retina`, `ben_graham` and `TEST_TRANSFORM` from `src/dataset.py`, so it produces the same tensor as `TEST_TRANSFORM(load_image(path))`, the path used in evaluation. Heatmaps are overlaid on the image **after** `crop_retina` and **before** Ben Graham enhancement, which has the same geometry as the model input. Overlays are therefore in the *processed* image's coordinate frame. Mapping them back onto the original full-resolution photograph would require inverting the crop and pad steps, which is not implemented.
 
 By default (`"tta": true`), heatmaps are averaged over the same four flip views used for test-time augmentation in `src/evaluate.py`, with each view's map flipped back. Grad-CAM runs in float32, whereas evaluation uses fp16 autocast on CUDA, so the Grad-CAM pass score can differ very slightly from the score in `reports/<model>_test_predictions.csv`. The notebook shows both.
 
@@ -125,4 +125,4 @@ All thresholds are in `configs/explainability.json`. The "possibly misleading" f
 - Grad-CAM has known failure modes: maps can look plausible even for randomised weights, and they can be sensitive to small input changes. Treat them as a debugging aid.
 - The models were trained on one dataset with label noise and class imbalance, so attention patterns may reflect dataset artefacts such as camera borders, illumination or preprocessing rims.
 - Pseudo-probabilities are derived from a regression score and are approximate.
-- The tests check numerical correctness on synthetic inputs and untrained networks. They do not assess explanation quality on real images.
+- The explanation code has not been evaluated for explanation quality on real images.

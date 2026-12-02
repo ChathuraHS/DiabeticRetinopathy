@@ -435,6 +435,34 @@ class GradCAM:
         ]
 
 
+@torch.no_grad()
+def predict_score(model: nn.Module, image: torch.Tensor, tta: bool = True) -> float:
+    """Severity score of one image, without gradients.
+
+    Uses the same four flip views as ``train.predict_raw(..., tta=True)`` and
+    averages them. Runs in float32 on the model's device (no autocast), like
+    :class:`GradCAM`, so scores agree with explanations. Only for the
+    single-output regression models trained by ``src/train.py``.
+    """
+    if image.ndim == 3:
+        image = image.unsqueeze(0)
+    if image.ndim != 4 or image.shape[0] != 1:
+        raise ValueError("predict_score expects a single image (C, H, W) or (1, C, H, W).")
+
+    device = next(model.parameters()).device
+    flips = TTA_FLIPS if tta else ((),)
+    batch = torch.cat([image.flip(dims) if dims else image for dims in flips])
+    was_training = model.training
+    model.eval()
+    try:
+        outputs = model(batch.to(device, torch.float32)).float()
+    finally:
+        model.train(was_training)
+    if outputs.ndim != 2 or outputs.shape[1] != 1:
+        raise ValueError("predict_score supports single-output regression models only.")
+    return float(outputs.mean())
+
+
 def generate_with_tta(
     cam: GradCAM, image: torch.Tensor, target_class: int | None = None
 ) -> Explanation:
