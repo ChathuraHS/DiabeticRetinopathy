@@ -1,3 +1,6 @@
+import os
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pandas as pd
@@ -37,8 +40,8 @@ def crop_retina(img, threshold=15):
 
 
 def ben_graham(img, sigma=None):
-    sigma = sigma or IMAGE_SIZE / 50
     """Subtract local average colour to highlight lesions."""
+    sigma = sigma or IMAGE_SIZE / 50
     blurred = cv2.GaussianBlur(img, (0, 0), sigma)
     img = cv2.addWeighted(img, 4, blurred, -4, 128)
 
@@ -52,6 +55,8 @@ def ben_graham(img, sigma=None):
 
 def load_image(path):
     img = cv2.imread(str(path))
+    if img is None:
+        raise FileNotFoundError(f"Could not read image: {path}")
     img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
     img = crop_retina(img)
     img = ben_graham(img)
@@ -80,12 +85,52 @@ TEST_TRANSFORM = transforms.Compose([
 ])
 
 
+def _resolve_processed_paths(df: pd.DataFrame, csv_path: Path) -> list[str]:
+    """Resolve processed image paths, handling missing or relocated processed_path columns."""
+    default_root = Path(os.environ.get("DR_PROJECT_ROOT", Path(__file__).resolve().parents[1]))
+    inferred_root = csv_path.resolve().parents[2] if len(csv_path.resolve().parents) >= 3 else default_root
+    processed_dir = inferred_root / "data" / "processed" / "images"
+    if not processed_dir.is_dir():
+        processed_dir = default_root / "data" / "processed" / "images"
+
+    if "processed_path" in df.columns:
+        resolved = []
+        for image_id, raw_path in zip(df["image"].astype(str), df["processed_path"].astype(str)):
+            candidate = Path(raw_path)
+            if candidate.is_file():
+                resolved.append(str(candidate))
+            else:
+                local_fallback = processed_dir / f"{image_id}.jpg"
+                resolved.append(str(local_fallback) if local_fallback.is_file() else raw_path)
+        return resolved
+
+    for root in (inferred_root, default_root):
+        metadata_csv = root / "reports" / "processed_metadata.csv"
+        if metadata_csv.is_file():
+            metadata = pd.read_csv(metadata_csv, usecols=["image", "processed_path"])
+            lookup = dict(zip(metadata["image"].astype(str), metadata["processed_path"].astype(str)))
+            resolved = []
+            for image_id in df["image"].astype(str):
+                if image_id in lookup:
+                    candidate = Path(lookup[image_id])
+                    if candidate.is_file():
+                        resolved.append(str(candidate))
+                        continue
+                resolved.append(str(processed_dir / f"{image_id}.jpg"))
+            return resolved
+
+    if "image" not in df.columns:
+        raise KeyError("Split CSV must contain either 'processed_path' or 'image' column.")
+    return [str(processed_dir / f"{image_id}.jpg") for image_id in df["image"].astype(str)]
+
+
 class RetinopathyDataset(Dataset):
 
     def __init__(self, csv_path, transform=None):
-        self.df = pd.read_csv(csv_path)
+        csv_file = Path(csv_path)
+        self.df = pd.read_csv(csv_file)
         self.transform = transform
-        self.paths = self.df["processed_path"].tolist()
+        self.paths = _resolve_processed_paths(self.df, csv_file)
         self.labels = self.df["level"].astype(int).tolist()
 
     def __len__(self):

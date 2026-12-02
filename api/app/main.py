@@ -13,11 +13,13 @@ import re
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from .config import get_settings
 from .errors import error_response, register_exception_handlers
@@ -106,6 +108,14 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(models.router, prefix=API_PREFIX)
     app.include_router(predictions.router, prefix=API_PREFIX)
+
+    ui_file = Path(__file__).resolve().parent / "static" / "index.html"
+
+    @app.get("/", include_in_schema=False)
+    async def web_ui() -> FileResponse:
+        """Serve the simple educational web UI."""
+        return FileResponse(ui_file)
+
     return app
 
 

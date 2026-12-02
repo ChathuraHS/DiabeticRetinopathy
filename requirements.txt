@@ -9,5 +9,8 @@ opencv-python
 numpy
 optuna
 seaborn
+# Spark metadata audit (needs Java 17+ installed)
+pyspark
+pyarrow
 # Only needed to run the notebooks
 ipykernel

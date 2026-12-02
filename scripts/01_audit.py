@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -5,18 +6,17 @@ from PIL import Image, UnidentifiedImageError
 from tqdm import tqdm
 
 
-PROJECT = Path(r"D:\DiabeticRetinopathy")
+PROJECT = Path(os.environ.get("DR_PROJECT_ROOT", Path(__file__).resolve().parents[1]))
 
 IMAGE_DIR = PROJECT / "data" / "extracted" / "train"
 LABEL_FILE = PROJECT / "data" / "raw" / "trainLabels.csv"
 REPORT_DIR = PROJECT / "reports"
 
-REPORT_DIR.mkdir(parents=True, exist_ok=True)
-
 SUPPORTED_EXTENSIONS = [".jpeg", ".jpg", ".png"]
 
 
 def main():
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
     labels = pd.read_csv(LABEL_FILE)
 
     required_columns = {"image", "level"}

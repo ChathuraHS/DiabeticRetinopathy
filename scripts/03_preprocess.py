@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import os
 
 import pandas as pd
 from PIL import Image, ImageOps
@@ -7,21 +8,17 @@ from tqdm import tqdm
 import numpy as np
 
 
-PROJECT = Path(r"D:\DiabeticRetinopathy")
+PROJECT = Path(os.environ.get("DR_PROJECT_ROOT", Path(__file__).resolve().parents[1]))
 
 SPLIT_DIR = PROJECT / "data" / "splits"
 OUTPUT_DIR = PROJECT / "data" / "processed" / "images"
 REPORT_DIR = PROJECT / "reports"
-
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-REPORT_DIR.mkdir(parents=True, exist_ok=True)
 
 IMAGE_SIZE = (640, 640)
 JPEG_QUALITY = 95
 
 SPLITS = ["train", "validation", "test"]
 
-from PIL import Image, ImageOps
 
 def preprocess_image(image):
     image = ImageOps.exif_transpose(image).convert("RGB")
@@ -64,6 +61,8 @@ def process_image(source_path, output_path):
 
 
 def main():
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
     metadata = []
     failures = []
 
@@ -177,7 +176,7 @@ def main():
     }
 
     with open(
-        PROJECT / "preprocessing_config.json",
+        REPORT_DIR / "preprocessing_config.json",
         "w"
     ) as file:
         json.dump(config, file, indent=4)

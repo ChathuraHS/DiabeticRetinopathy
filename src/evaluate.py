@@ -1,4 +1,5 @@
 import argparse
+import os
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +31,7 @@ from train import (
 )
 
 
-PROJECT = Path(r"D:\DiabeticRetinopathy")
+PROJECT = Path(os.environ.get("DR_PROJECT_ROOT", Path(__file__).resolve().parents[1]))
 TEST_CSV = PROJECT / "data/splits/test.csv"
 
 CLASS_NAMES = ["No DR", "Mild", "Moderate", "Severe", "Proliferative"]
@@ -44,6 +45,8 @@ def main():
                         choices=["resnet18", "efficientnet_b0"])
     parser.add_argument("--no-tta", action="store_true",
                         help="Disable flip test-time augmentation")
+    parser.add_argument("--no-show", action="store_true",
+                        help="Save plots without displaying interactive GUI windows")
     args = parser.parse_args()
 
     model_name = args.model
@@ -107,7 +110,8 @@ def main():
 
     # Confusion matrices: counts and row-normalised (recall per class)
     cm = confusion_matrix(actual, predicted, labels=LABELS)
-    cm_norm = cm / cm.sum(axis=1, keepdims=True)
+    row_sums = cm.sum(axis=1, keepdims=True)
+    cm_norm = np.divide(cm, row_sums, out=np.zeros_like(cm, dtype=float), where=row_sums != 0)
 
     fig, axes = plt.subplots(1, 2, figsize=(16, 6))
 
@@ -125,14 +129,32 @@ def main():
 
     plt.tight_layout()
     plt.savefig(output_dir / f"{model_name}_confusion_matrix.png", dpi=150)
-    plt.show()
+    if args.no_show:
+        plt.close(fig)
+    else:
+        plt.show()
 
     pd.DataFrame([results]).to_csv(
         output_dir / f"{model_name}_metrics.csv", index=False
     )
 
+    report_dict = classification_report(
+        actual, predicted, labels=LABELS,
+        target_names=CLASS_NAMES, zero_division=0, output_dict=True
+    )
+    pd.DataFrame(report_dict).T.to_csv(
+        output_dir / f"{model_name}_classification_report.csv"
+    )
+    pd.DataFrame(cm, index=CLASS_NAMES, columns=CLASS_NAMES).to_csv(
+        output_dir / f"{model_name}_confusion_matrix.csv"
+    )
+
     # Raw predictions for later analysis / ensembling
-    pd.DataFrame({"actual": actual, "raw": raw, "predicted": predicted}).to_csv(
+    test_df = pd.read_csv(TEST_CSV)
+    pred_df = pd.DataFrame({"actual": actual, "raw": raw, "predicted": predicted})
+    if "image" in test_df.columns and len(test_df) == len(pred_df):
+        pred_df.insert(0, "image", test_df["image"].values)
+    pred_df.to_csv(
         output_dir / f"{model_name}_test_predictions.csv", index=False
     )
 

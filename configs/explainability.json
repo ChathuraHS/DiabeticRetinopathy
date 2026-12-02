@@ -1,5 +1,5 @@
 {
-    "project_root": "D:\\DiabeticRetinopathy",
+    "project_root": ".",
     "paths": {
         "splits_dir": "data/splits",
         "models_dir": "models",

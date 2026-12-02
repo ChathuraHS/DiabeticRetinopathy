@@ -1,16 +1,15 @@
 
+import os
 from pathlib import Path
 
 import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
 
-PROJECT = Path(r"D:\DiabeticRetinopathy")
+PROJECT = Path(os.environ.get("DR_PROJECT_ROOT", Path(__file__).resolve().parents[1]))
 
 INPUT_FILE = PROJECT / "reports" / "audited_images.csv"
 OUTPUT_DIR = PROJECT / "data" / "splits"
-
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def extract_patient_id(image_id):
@@ -28,6 +27,7 @@ def extract_patient_id(image_id):
 
 
 def main():
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     df = pd.read_csv(INPUT_FILE)
 

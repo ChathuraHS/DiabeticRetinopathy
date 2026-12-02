@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diabetic Retinopathy Grading — Educational Research UI</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --warn-bg: #451a03;
+      --warn-border: #d97706;
+      --warn-text: #fde68a;
+      --err-bg: #450a0a;
+      --err-border: #ef4444;
+      --err-text: #fecaca;
+      --ok: #22c55e;
+      --g0: #22c55e;
+      --g1: #84cc16;
+      --g2: #eab308;
+      --g3: #f97316;
+      --g4: #ef4444;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .disclaimer-bar {
+      background: var(--warn-bg);
+      border-bottom: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 10px 20px;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 1.55rem;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .pill:hover { border-color: var(--accent); }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.warn { background: #f59e0b; }
+
+    .notice {
+      background: var(--surface);
+      border: 1px solid var(--warn-border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      font-size: 0.92rem;
+    }
+    .notice.error {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+      color: var(--err-text);
+    }
+    .notice code {
+      font-family: var(--mono);
+      background: rgba(0,0,0,0.35);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.85em;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.08rem;
+      font-weight: 600;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 24px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      background: rgba(30, 41, 59, 0.4);
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .dropzone input { display: none; }
+    .dropzone strong { color: var(--accent); }
+    .file-info {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    .preview-box {
+      margin-top: 14px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid var(--border);
+      display: none;
+      text-align: center;
+    }
+    .preview-box img {
+      max-width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin: 16px 0 6px;
+    }
+
+    select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #082f49; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--accent); }
+
+    .grade-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .grade-item {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      font-size: 0.86rem;
+    }
+    .grade-tag {
+      min-width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: #0b1120;
+      font-size: 0.8rem;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+
+    .result-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .grade-hero {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .grade-badge {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #0b1120;
+    }
+    .grade-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+    .grade-sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .stats-row {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .stat {
+      background: var(--surface-2);
+      padding: 10px 14px;
+      border-radius: 8px;
+      min-width: 115px;
+    }
+    .stat-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .stat-val {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+
+    .gauge-wrap {
+      margin: 18px 0 22px;
+    }
+    .gauge-track {
+      position: relative;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--g0), var(--g1), var(--g2), var(--g3), var(--g4));
+    }
+    .gauge-marker {
+      position: absolute;
+      top: -5px;
+      width: 6px;
+      height: 22px;
+      border-radius: 3px;
+      background: #fff;
+      box-shadow: 0 0 0 2px #0b1120;
+      transform: translateX(-50%);
+    }
+    .gauge-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+      font-family: var(--mono);
+    }
+
+    .prob-row {
+      display: grid;
+      grid-template-columns: 115px 1fr 56px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+    }
+    .prob-bar-bg {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .prob-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .prob-pct {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 0.84rem;
+    }
+
+    .visuals-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .vis-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .vis-card header {
+      margin: 0;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+    .vis-card img {
+      width: 100%;
+      display: block;
+      background: #000;
+    }
+
+    .meta-footer {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: var(--mono);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="disclaimer-bar">
+    <strong>Educational Research Prototype Only:</strong> Not a medical device and not a clinical diagnosis.
+    Outputs must never be used to guide patient care or treatment.
+  </div>
+
+  <div class="container">
+    <header>
+      <div>
+        <h1>Diabetic Retinopathy Grading &amp; Explainability</h1>
+        <p class="subtitle">Ordinal regression CNN grading (grades 0–4) with Grad-CAM visual attention overlays</p>
+      </div>
+      <div class="header-meta">
+        <span class="pill" id="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">Checking API…</span></span>
+        <span class="pill" id="model-pill" style="display:none;"></span>
+        <a class="pill" href="/docs" target="_blank" rel="noopener">API Docs (Swagger)</a>
+      </div>
+    </header>
+
+    <div id="degraded-banner" class="notice" style="display:none;">
+      <strong>Model checkpoint not loaded:</strong> <span id="degraded-detail"></span>
+      <br />
+      Train a model with <code>python src/train.py --model efficientnet_b0</code> or set
+      <code>DR_API_MODEL_PATH</code> to your <code>best_model.pth</code> file and restart the server.
+    </div>
+
+    <div id="error-banner" class="notice error" style="display:none;"></div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>1. Upload Retinal Fundus Image</h2>
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="file-input" accept="image/jpeg,image/png,.jpg,.jpeg,.png" />
+            <div>Drop a <strong>.jpg</strong> or <strong>.png</strong> image here, or <strong>click to browse</strong></div>
+            <div class="file-info" id="file-info">No file selected</div>
+          </div>
+
+          <div class="preview-box" id="preview-box">
+            <img id="preview-img" alt="Selected fundus preview" />
+          </div>
+
+          <label class="field-label" for="target-class">Grad-CAM Explanation Target</label>
+          <select id="target-class">
+            <option value="">Severity score (default — increases predicted severity)</option>
+            <option value="0">Grade 0 — No DR (requires calibration)</option>
+            <option value="1">Grade 1 — Mild (requires calibration)</option>
+            <option value="2">Grade 2 — Moderate (requires calibration)</option>
+            <option value="3">Grade 3 — Severe (requires calibration)</option>
+            <option value="4">Grade 4 — Proliferative (requires calibration)</option>
+          </select>
+
+          <div class="actions">
+            <button id="btn-predict" class="btn-secondary" disabled>Predict Grade</button>
+            <button id="btn-explain" class="btn-primary" disabled>Predict + Grad-CAM</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Severity Grades Reference</h2>
+          <div class="grade-list" id="grade-list">
+            <div class="subtitle">Loading grade descriptions…</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" id="results-card">
+          <h2>2. Model Output &amp; Visual Attention</h2>
+          <div class="empty-state" id="empty-state">
+            Select a retinal fundus image and click <strong>Predict Grade</strong> or <strong>Predict + Grad-CAM</strong>.
+          </div>
+
+          <div id="results-body" style="display:none;">
+            <div class="result-header">
+              <div class="grade-hero">
+                <div class="grade-badge" id="res-badge">0</div>
+                <div>
+                  <div class="grade-title" id="res-grade-name">—</div>
+                  <div class="grade-sub" id="res-grade-sub">Predicted ordinal category</div>
+                </div>
+              </div>
+              <div class="stats-row">
+                <div class="stat">
+                  <div class="stat-label">Severity Score</div>
+                  <div class="stat-val" id="res-score">—</div>
+                </div>
+                <div class="stat">
+                  <div class="stat-label">Confidence</div>
+                  <div class="stat-val" id="res-conf">—</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="gauge-wrap">
+              <div class="gauge-track">
+                <div class="gauge-marker" id="gauge-marker" style="left: 0%;"></div>
+              </div>
+              <div class="gauge-ticks" id="gauge-ticks">
+                <span>0.0</span><span>1.0</span><span>2.0</span><span>3.0</span><span>4.0</span>
+              </div>
+            </div>
+
+            <div id="probs-section">
+              <h2 style="font-size:0.96rem; margin-bottom:10px;">Approximate Ordinal Pseudo-Probabilities</h2>
+              <div id="probs-bars"></div>
+              <p id="probs-note" class="subtitle" style="font-size:0.82rem; margin-top:6px;"></p>
+            </div>
+
+            <div id="explain-section" style="display:none; margin-top:20px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <h2 style="font-size:0.96rem; margin:0;">Grad-CAM Visualisation</h2>
+                <a id="download-overlay" class="pill" download="gradcam_overlay.png" href="#">Download Overlay PNG</a>
+              </div>
+              <p class="subtitle" style="font-size:0.82rem; margin:6px 0 0;">
+                Highlighted regions show where convolutional activations influenced the model output; they are not confirmed lesions.
+              </p>
+              <div class="visuals-grid">
+                <div class="vis-card">
+                  <header>Original Upload</header>
+                  <img id="vis-original" alt="Original uploaded image" />
+                </div>
+                <div class="vis-card">
+                  <header>Grad-CAM Overlay</header>
+                  <img id="vis-overlay" alt="Grad-CAM overlay" />
+                </div>
+                <div class="vis-card">
+                  <header>Grad-CAM Heatmap</header>
+                  <img id="vis-heatmap" alt="Grad-CAM heatmap" />
+                </div>
+              </div>
+            </div>
+
+            <div class="meta-footer" id="meta-footer"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GRADE_COLORS = ["#22c55e", "#84cc16", "#eab308", "#f97316", "#ef4444"];
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("file-input");
+    const fileInfo = document.getElementById("file-info");
+    const previewBox = document.getElementById("preview-box");
+    const previewImg = document.getElementById("preview-img");
+    const targetSelect = document.getElementById("target-class");
+    const btnPredict = document.getElementById("btn-predict");
+    const btnExplain = document.getElementById("btn-explain");
+    const errorBanner = document.getElementById("error-banner");
+
+    let selectedFile = null;
+    let previewUrl = null;
+    let modelLoaded = false;
+
+    function showError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.style.display = "block";
+    }
+
+    function clearError() {
+      errorBanner.style.display = "none";
+      errorBanner.textContent = "";
+    }
+
+    function updateButtons(busy = false) {
+      const enabled = Boolean(selectedFile) && modelLoaded && !busy;
+      btnPredict.disabled = !enabled;
+      btnExplain.disabled = !enabled;
+    }
+
+    function handleFile(file) {
+      if (!file) return;
+      clearError();
+      selectedFile = file;
+      fileInfo.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(file);
+      previewImg.src = previewUrl;
+      previewBox.style.display = "block";
+      updateButtons();
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+
+    async function loadInitialState() {
+      try {
+        const [healthRes, gradesRes] = await Promise.all([
+          fetch("/health"),
+          fetch("/api/v1/grades"),
+        ]);
+        const health = await healthRes.json();
+        const gradesData = await gradesRes.json();
+
+        const gradeList = document.getElementById("grade-list");
+        gradeList.innerHTML = "";
+        (gradesData.grades || []).forEach((g) => {
+          const item = document.createElement("div");
+          item.className = "grade-item";
+          item.innerHTML = `
+            <span class="grade-tag" style="background:${GRADE_COLORS[g.grade] || "#94a3b8"}">${g.grade}</span>
+            <div><strong>${g.name}</strong> — <span style="color:var(--muted)">${g.description}</span></div>
+          `;
+          gradeList.appendChild(item);
+        });
+
+        const dot = document.getElementById("status-dot");
+        const statusText = document.getElementById("status-text");
+        modelLoaded = Boolean(health.model_loaded);
+
+        if (modelLoaded) {
+          dot.classList.add("ok");
+          statusText.textContent = `API Ready (v${health.version})`;
+          const modelRes = await fetch("/api/v1/model");
+          if (modelRes.ok) {
+            const info = await modelRes.json();
+            const pill = document.getElementById("model-pill");
+            pill.textContent = `${info.architecture} · ${info.device} · ${info.calibrated ? "calibrated" : "uncalibrated"}`;
+            pill.style.display = "inline-flex";
+            if (!info.calibrated) {
+              Array.from(targetSelect.options).forEach((opt) => {
+                if (opt.value !== "") opt.disabled = true;
+              });
+            }
+          }
+        } else {
+          dot.classList.add("warn");
+          statusText.textContent = "Model Not Loaded";
+          document.getElementById("degraded-detail").textContent = health.detail || "No model checkpoint available.";
+          document.getElementById("degraded-banner").style.display = "block";
+        }
+        updateButtons();
+      } catch (err) {
+        showError(`Could not reach API endpoints: ${err.message}`);
+      }
+    }
+
+    function renderPrediction(pred, explanation = null) {
+      document.getElementById("empty-state").style.display = "none";
+      document.getElementById("results-body").style.display = "block";
+
+      const badge = document.getElementById("res-badge");
+      badge.textContent = pred.grade;
+      badge.style.background = GRADE_COLORS[pred.grade] || "#94a3b8";
+
+      document.getElementById("res-grade-name").textContent = `Grade ${pred.grade}: ${pred.grade_name}`;
+      document.getElementById("res-grade-sub").textContent = pred.disclaimer;
+      document.getElementById("res-score").textContent = pred.score.toFixed(3);
+      document.getElementById("res-conf").textContent =
+        pred.confidence !== null && pred.confidence !== undefined
+          ? `${(pred.confidence * 100).toFixed(1)}%`
+          : "N/A";
+
+      const clamped = Math.max(0, Math.min(4, pred.score));
+      document.getElementById("gauge-marker").style.left = `${(clamped / 4) * 100}%`;
+
+      const probsBars = document.getElementById("probs-bars");
+      const probsNote = document.getElementById("probs-note");
+      probsBars.innerHTML = "";
+
+      if (pred.probabilities) {
+        Object.entries(pred.probabilities).forEach(([label, prob], idx) => {
+          const pct = (prob * 100).toFixed(1);
+          const row = document.createElement("div");
+          row.className = "prob-row";
+          row.innerHTML = `
+            <span>${idx}: ${label}</span>
+            <div class="prob-bar-bg">
+              <div class="prob-bar-fill" style="width:${pct}%; background:${GRADE_COLORS[idx] || "#38bdf8"}"></div>
+            </div>
+            <span class="prob-pct">${pct}%</span>
+          `;
+          probsBars.appendChild(row);
+        });
+        probsNote.textContent = "Approximate ordinal pseudo-probabilities from validation temperature calibration.";
+      } else {
+        probsNote.textContent =
+          "Uncalibrated checkpoint: run `python src/explain.py calibrate --model <name>` to enable ordinal probabilities.";
+      }
+
+      const explainSection = document.getElementById("explain-section");
+      if (explanation) {
+        explainSection.style.display = "block";
+        document.getElementById("vis-original").src = previewUrl;
+        const overlayUrl = `data:image/png;base64,${explanation.overlay_png_base64}`;
+        const heatmapUrl = `data:image/png;base64,${explanation.heatmap_png_base64}`;
+        document.getElementById("vis-overlay").src = overlayUrl;
+        document.getElementById("vis-heatmap").src = heatmapUrl;
+        document.getElementById("download-overlay").href = overlayUrl;
+      } else {
+        explainSection.style.display = "none";
+      }
+
+      const meta = pred.metadata || {};
+      document.getElementById("meta-footer").innerHTML = `
+        <span>model: ${pred.model_id}</span>
+        <span>request_id: ${pred.request_id}</span>
+        <span>inference_ms: ${meta.inference_ms ?? "—"}</span>
+        <span>tta_views: ${meta.tta_views ?? "—"}</span>
+      `;
+    }
+
+    async function submitInference(withExplain) {
+      if (!selectedFile) return;
+      clearError();
+      updateButtons(true);
+      const activeBtn = withExplain ? btnExplain : btnPredict;
+      const originalLabel = activeBtn.textContent;
+      activeBtn.textContent = withExplain ? "Running Grad-CAM…" : "Predicting…";
+
+      try {
+        const form = new FormData();
+        form.append("file", selectedFile);
+        let url = withExplain ? "/api/v1/explain" : "/api/v1/predict";
+        if (withExplain && targetSelect.value !== "") {
+          url += `?target_class=${encodeURIComponent(targetSelect.value)}`;
+        }
+        const res = await fetch(url, { method: "POST", body: form });
+        const body = await res.json();
+        if (!res.ok) {
+          const msg = body?.error?.message || `Request failed (${res.status})`;
+          throw new Error(msg);
+        }
+        if (withExplain) {
+          renderPrediction(body.prediction, body.explanation);
+        } else {
+          renderPrediction(body, null);
+        }
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        activeBtn.textContent = originalLabel;
+        updateButtons(false);
+      }
+    }
+
+    btnPredict.addEventListener("click", () => submitInference(false));
+    btnExplain.addEventListener("click", () => submitInference(true));
+
+    loadInitialState();
+  </script>
+</body>
+</html>

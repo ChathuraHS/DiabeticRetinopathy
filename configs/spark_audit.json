@@ -1,0 +1,45 @@
+{
+    "project_root": ".",
+    "paths": {
+        "labels_csv": "data/raw/trainLabels.csv",
+        "audited_csv": "reports/audited_images.csv",
+        "audit_failures_csv": "reports/audit_failures.csv",
+        "splits_dir": "data/splits",
+        "processed_metadata_csv": "reports/processed_metadata.csv",
+        "preprocessing_failures_csv": "reports/preprocessing_failures.csv",
+        "output_dir": "reports/spark"
+    },
+    "split_names": ["train", "validation", "test"],
+    "columns": {
+        "image_id": "image",
+        "diagnosis": "level",
+        "patient_id": "patient_id",
+        "image_path": "source_path",
+        "image_width": "original_width",
+        "image_height": "original_height",
+        "color_mode": "original_mode",
+        "file_size": "source_size_bytes",
+        "declared_split": "split",
+        "processed_path": "processed_path",
+        "processed_width": "processed_width",
+        "processed_height": "processed_height",
+        "processed_size_bytes": "processed_size_bytes",
+        "failure_reason": "reason",
+        "failure_error": "error"
+    },
+    "valid_grades": [0, 1, 2, 3, 4],
+    "supported_extensions": [".jpeg", ".jpg", ".png"],
+    "check_files_exist": true,
+    "spark": {
+        "master": "local[*]",
+        "app_name": "dr-metadata-audit",
+        "driver_memory": "2g",
+        "shuffle_partitions": 8,
+        "manifest_partitions": 4,
+        "partition_manifest_by_split": true
+    },
+    "distributions": {
+        "file_size_bin_mb": 0.25,
+        "top_dimension_pairs": 10
+    }
+}

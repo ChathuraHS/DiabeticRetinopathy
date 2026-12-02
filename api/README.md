@@ -17,12 +17,22 @@ You also need a trained checkpoint (default `models/efficientnet_b0/best_model.p
 
 ## Run
 
-The working directory must be **`api/`** (the folder that contains the `app` package):
+From the repository root (simplest — launches both the built-in Web UI and REST API):
+
+```bash
+python scripts/run_web.py
+```
+
+Or run directly from the **`api/`** folder (the folder that contains the `app` package):
 
 ```bash
 cd api
 uvicorn app.main:app --reload
 ```
+
+Then open:
+- **Web UI:** <http://127.0.0.1:8000/> (upload a retinal fundus image, view predicted grade, severity score, approximate probabilities, and Grad-CAM attention overlay)
+- **Swagger UI:** <http://127.0.0.1:8000/docs>
 
 PowerShell, using another checkpoint on the CPU:
 
@@ -59,6 +69,7 @@ Prefix `DR_API_`. They can also go in `api/.env` (Git-ignored).
 
 | Method and path | Purpose |
 |---|---|
+| `GET /` | Built-in single-page Web UI for uploading fundus images and inspecting predictions + Grad-CAM |
 | `GET /health` | API status, whether the model is loaded, application version |
 | `GET /api/v1/model` | Architecture, model version, classes, input size, preprocessing, thresholds |
 | `GET /api/v1/grades` | The five dataset grades (educational labels, not clinical guidance) |

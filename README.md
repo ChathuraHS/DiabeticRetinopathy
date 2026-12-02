@@ -1,148 +1,205 @@
-# Diabetic Retinopathy Grading
+# Diabetic Retinopathy Grading Platform
 
-An end-to-end research project for grading diabetic retinopathy from retinal fundus photographs. It includes image auditing, patient-isolated dataset splitting, image preprocessing, exploratory analysis, transfer-learning experiments, and test-set evaluation for five ordinal grades.
+An end-to-end machine learning research platform for grading **diabetic retinopathy (DR)** severity from retinal fundus photographs across five ordinal clinical categories (`0` No DR, `1` Mild, `2` Moderate, `3` Severe, `4` Proliferative).
 
-> **Research project only.** This model is not a medical device and must not be used to diagnose patients or guide treatment. Results from one dataset are not evidence of clinical readiness.
+Beyond model training and evaluation, the repository packages the full lifecycle around the model: dataset auditing and patient-isolated splitting, reproducible retina preprocessing, Grad-CAM visual explainability and error analysis, an Apache Spark metadata audit pipeline, an installable Python SDK, a FastAPI REST service, a built-in Web UI, and a CPU-only synthetic test suite.
 
-## Results
+> **Research & educational project only.** This software is **not** a medical device and must **not** be used to diagnose patients or guide clinical treatment. Results from a single dataset are not evidence of clinical readiness, ordinal pseudo-probabilities are approximations derived from a regression score, and Grad-CAM heatmaps show model attention rather than confirmed lesions.
 
-The evaluation summaries currently present in the local, Git-ignored `reports/` folder contain the following test-set results. Evaluation uses four-flip test-time augmentation by default; the tuned-threshold QWK is shown alongside QWK with the default grade thresholds.
+---
+
+## What It Does
+
+1. **Data Auditing & Patient-Isolated Splitting (`scripts/01_audit.py`, `scripts/02_split.py`)**
+   - Validates `trainLabels.csv`, checks image existence, readability, dimensions, and byte size, and writes `reports/audited_images.csv` and `reports/audit_failures.csv`.
+   - Splits the dataset into train (~64%), validation (~16%), and test (~20%) sets with `StratifiedGroupKFold`, grouping `_left` and `_right` eye photographs by patient ID so no patient spans multiple splits.
+2. **Retina Preprocessing & Validation (`scripts/03_preprocess.py`, `scripts/04_validate.py`)**
+   - Applies EXIF orientation, RGB conversion, black-border cropping, aspect-ratio-preserving Lanczos resizing, and square black padding to **640×640** JPEGs (quality 95), with resumable execution.
+   - `scripts/04_validate.py` verifies processed image integrity, dimensions against `preprocessing_config.json` (`640×640`), label validity, split coverage, and patient disjointness.
+3. **Ordinal Regression Training & Evaluation (`src/dataset.py`, `src/train.py`, `src/evaluate.py`)**
+   - Applies Ben Graham local colour subtraction and circular retinal masking at load time (`src/dataset.py`).
+   - Trains **ResNet18** or **EfficientNet-B0** backbones with a single continuous regression head (`SmoothL1Loss`), softened inverse-sqrt class-balanced sampling (`WeightedRandomSampler`), CUDA mixed precision (AMP), Optuna hyperparameter search, and coordinate-descent threshold tuning on the validation set to maximise **Quadratic Weighted Kappa (QWK)**.
+   - Evaluates on the held-out test set using 4-flip test-time augmentation (TTA) and saves metrics, per-class classification reports, confusion matrices (PNG + CSV), and per-image test predictions.
+4. **Grad-CAM Explainability & Error Analysis (`src/explain.py`, `src/explainability.py`, `src/misclassification.py`)**
+   - Fits a validation temperature for approximate 5-class ordinal pseudo-probabilities (`calibrate`), generates Grad-CAM heatmaps and overlays for individual images (`image`), and inspects test-set misclassifications and off-retina attention (`analyze`).
+5. **Apache Spark Metadata Audit (`scripts/05_spark_audit.py`, `spark/`)**
+   - Builds a partitioned Parquet dataset manifest (`reports/spark/manifest.parquet/`) from the split and preprocessing CSVs, computes tabular distributions and data-quality flags, cross-checks results against pandas and `01_audit.py`, and tracks metadata changes via a saved baseline fingerprint.
+6. **Python SDK (`sdk/`)**
+   - Provides `DRClient` (`predict`, `explain`, `get_model_info`) with strict image validation, lazy PyTorch loading, and privacy-safe logging (image paths/contents/predictions are never logged).
+7. **FastAPI REST API & Built-in Web UI (`api/`, `scripts/run_web.py`)**
+   - Wraps `DRClient` behind `/health`, `/api/v1/model`, `/api/v1/grades`, `/api/v1/predict`, and `/api/v1/explain`, plus Swagger UI (`/docs`) and a single-page **Web UI (`GET /`)** for uploading fundus images and viewing predicted grades, severity gauges, probability bars, and Grad-CAM overlays.
+
+---
+
+## Architecture Overview
+
+```text
+data/raw/trainLabels.csv + data/extracted/train/*.jpeg
+  ├──► scripts/01_audit.py ──► scripts/02_split.py (patient-grouped)
+  │                              └──► scripts/03_preprocess.py (640x640 JPEG)
+  │                                     ├──► scripts/04_validate.py
+  │                                     ├──► scripts/05_spark_audit.py ──► reports/spark/
+  │                                     └──► src/train.py ──► models/<model>/best_model.pth
+  │                                                           ├──► src/evaluate.py ──► reports/
+  │                                                           ├──► src/explain.py (Grad-CAM + calibration)
+  │                                                           └──► sdk/ (DRClient)
+  │                                                                  └──► api/ (FastAPI + Web UI at /)
+```
+
+---
+
+## Recorded Benchmark Results
+
+The evaluation summaries recorded in the local, Git-ignored `reports/` folder from prior training runs (4-flip TTA on the held-out test set) are:
 
 | Model | Accuracy | Macro F1 | QWK (default thresholds) | QWK (validation-tuned thresholds) |
 |---|---:|---:|---:|---:|
 | ResNet18 | 0.7687 | 0.5080 | 0.7991 | 0.8114 |
 | EfficientNet-B0 | 0.8144 | 0.5767 | 0.8215 | 0.8239 |
 
-These are the values currently recorded in the local `reports/*_metrics.csv` and `reports/model_comparison.csv`; they have not been independently reproduced from a clean checkout. The dataset is imbalanced, so accuracy alone is not sufficient to characterize performance. See the evaluation script for balanced accuracy, per-class precision/recall/F1, and confusion matrices.
+> These figures come from the previously recorded `reports/*_metrics.csv` and `reports/model_comparison.csv` files; they have not been re-run on machines without the raw dataset. Because class `0` dominates the dataset, accuracy alone is insufficient—review balanced accuracy, macro F1, QWK, and confusion matrices together.
 
-## Project workflow
+---
 
-1. **Audit:** `scripts/01_audit.py` checks the label CSV, image presence, image readability, and dimensions. It writes an audited-image manifest and failure report.
-2. **Split:** `scripts/02_split.py` creates stratified train/validation/test splits with `StratifiedGroupKFold`, grouping left and right eye images by patient to prevent patient overlap between splits.
-3. **Preprocess:** `scripts/03_preprocess.py` applies EXIF orientation, RGB conversion, black-border cropping, aspect-ratio-preserving resize and black padding to **640×640** JPEGs (quality 95). It writes metadata and failure reports.
-4. **Validate:** `scripts/04_validate.py` checks processed images, labels, split coverage, and patient isolation. **Known issue:** this script currently expects 512×512 images, while preprocessing produces 640×640, so it will fail on correctly processed images until those dimensions are aligned.
-5. **Explore and compare:** `notebooks/01_eda.ipynb` contains exploratory analysis, and `notebooks/02_model_comparison.ipynb` summarizes model results.
-6. **Train and evaluate:** `src/train.py` trains either a pretrained ResNet18 or EfficientNet-B0; `src/evaluate.py` evaluates a saved checkpoint and writes metrics, predictions, and confusion-matrix plots.
+## Setup
 
-The training pipeline treats grades 0–4 as an ordinal regression target, uses a Smooth L1 loss and softened class-balanced sampling, tunes hyperparameters with Optuna, and selects grade thresholds on the validation set using quadratic weighted kappa (QWK). CUDA mixed precision is used when available. Evaluation uses four horizontal/vertical flip views by default; pass `--no-tta` to disable test-time augmentation.
-
-## Explainability (Grad-CAM)
-
-`src/explainability.py` adds Grad-CAM heatmaps for the existing ResNet18 and EfficientNet-B0 checkpoints, with no retraining. `src/misclassification.py` analyses errors from the existing `reports/<model>_test_predictions.csv`, and `notebooks/03_model_explainability.ipynb` shows the results. Outputs go to the Git-ignored `reports/explainability/`.
+Use Python 3.10+ (tested on Python 3.12). First install PyTorch and torchvision for your hardware using the [official PyTorch installation selector](https://pytorch.org/get-started/locally/), then install the project dependencies, editable SDK, and API packages:
 
 ```bash
-python src/explain.py calibrate --model efficientnet_b0   # fit pseudo-probability temperature on VALIDATION data
-python src/explain.py image --model efficientnet_b0 --image <processed-image.jpg> [--target-class 2]
-python src/explain.py analyze --model efficientnet_b0     # misclassification analysis + figures
+python -m pip install -r requirements.txt
+python -m pip install -e ./sdk[inference]
+python -m pip install -r api/requirements.txt
 ```
 
-The models output a single severity score (no softmax), so the five-class probabilities shown are approximate ordinal pseudo-probabilities. Grad-CAM shows model attention, not confirmed lesions, and is not clinical validation. See [docs/explainability.md](docs/explainability.md) for the method, chosen layers and limitations. Settings are in `configs/explainability.json`; set `DR_PROJECT_ROOT` to override the data location.
+- **Path configuration:** All scripts, configs, and notebooks automatically default to the repository root. If your dataset or outputs live on another drive (for example `D:\DiabeticRetinopathy`), set `DR_PROJECT_ROOT` before running commands:
+  - PowerShell: `$env:DR_PROJECT_ROOT = "D:\DiabeticRetinopathy"`
+  - Bash: `export DR_PROJECT_ROOT=/path/to/DiabeticRetinopathy`
+- **Spark requirement:** `scripts/05_spark_audit.py` requires **Java 17+** on `PATH` (or `JAVA_HOME`). On Windows without Hadoop's `winutils.exe`, Parquet I/O automatically falls back to `pyarrow`.
 
-## Python SDK
+---
 
-`sdk/` contains an installable package, `diabetic_retinopathy`, for using the trained model from other Python code. It reuses the project's `src/` code (model loading, preprocessing, ordinal probabilities, Grad-CAM) and does not copy it, so keep the repository checkout available (or set `DR_SRC_DIR` to its `src/` folder).
+## Expected Dataset Layout
 
-```bash
-# Install PyTorch first (https://pytorch.org) if you want GPU support
-pip install -e ./sdk[inference]
-```
-
-```python
-from diabetic_retinopathy import DRClient, DRError
-
-client = DRClient(model_path="models/efficientnet_b0/best_model.pth")   # device="auto" | "cpu" | "cuda"
-result = client.predict("retina.png")        # PredictionResult
-explanation = client.explain("retina.png")   # ExplanationResult (heatmap, overlay, prediction)
-explanation.save_overlay("overlay.png")
-info = client.get_model_info()               # ModelInfo
-```
-
-- **`predict`** returns the grade, grade name, severity score, approximate class probabilities, confidence, model ID and inference metadata.
-- **`explain`** returns the prediction, Grad-CAM heatmap (`float32`, 0 to 1), overlay and metadata. `target_class=0..4` explains a specific grade.
-- **`get_model_info`** returns the architecture, model version (checkpoint hash), classes, input size (3×640×640), preprocessing settings, thresholds and supported functionality.
-- The model is loaded once when `DRClient` is created. Use `with DRClient(...) as client:` or `client.close()` to free GPU memory. A client is not thread-safe.
-- Probabilities and confidence need the validation calibration from `python src/explain.py calibrate --model <name>` (found automatically next to the checkpoint or in `reports/explainability/`). Without it they are `None`. They are approximate ordinal pseudo-probabilities from one regression score, not classifier probabilities.
-- Inputs are checked first: `.jpg`, `.jpeg` and `.png` only, file must exist, be non-empty, decodable, at least 64 px per side and at most 50 MB. Problems raise subclasses of `DRError` (`ImageNotFoundError`, `UnsupportedImageFormatError`, `CorruptedImageError`, `ImageSizeError`, `InvalidImagePathError`, `ModelLoadError`, `InvalidArgumentError`, `InferenceError`, ...). Image contents, paths and predictions are never logged.
-- Importing the SDK does not import PyTorch. Creating a `DRClient` does, and raises `DependencyError` if packages are missing.
-- Limitation: training used offline-preprocessed 640×640 JPEGs (`scripts/03_preprocess.py`). The SDK applies the runtime steps (`crop_retina`, Ben Graham, normalisation) directly to the image you give it, so small differences from training inputs are possible. Predictions are educational outputs, not diagnoses.
-
-See [examples/sdk_usage.py](examples/sdk_usage.py) for a complete script. Nothing is published to PyPI.
-
-## REST API
-
-`api/` is a FastAPI service that wraps the SDK (no separate prediction pipeline). The model is loaded once at startup. Endpoints: `GET /health`, `GET /api/v1/model`, `GET /api/v1/grades`, `POST /api/v1/predict` and `POST /api/v1/explain` (multipart image upload; Grad-CAM images are returned as base64 PNGs).
-
-```bash
-pip install -e ./sdk[inference]
-pip install -r api/requirements.txt
-cd api                                  # must be the api/ folder
-uvicorn app.main:app --reload
-```
-
-Then open <http://127.0.0.1:8000/docs> for Swagger UI, or try `curl -X POST -F "file=@retina.png" http://127.0.0.1:8000/api/v1/predict`. Configuration uses `DR_API_*` environment variables (model path, device, upload limit, CORS origins, logging). See [api/README.md](api/README.md) for all settings, error formats, curl and Python examples, and limitations. The API has no authentication, runs one inference at a time, and never logs images or predictions. Outputs are educational, not diagnoses.
-
-## Data
-
-The dataset and downloaded archives are not included. Obtain the fundus images and labels from an authorized source and follow its access and redistribution terms. Do not commit the source images, labels, or downloaded archives.
-
-Expected layout:
+The raw fundus photographs and labels are not tracked in Git. Place them under `data/` (or `$DR_PROJECT_ROOT/data/`):
 
 ```text
 data/
   raw/
-    trainLabels.csv
+    trainLabels.csv          # columns: image, level (integer 0..4)
   extracted/
     train/
-      <image-id>.jpeg
+      <patient>_left.jpeg    # .jpeg, .jpg, or .png
+      <patient>_right.jpeg
 ```
 
-`trainLabels.csv` must contain `image` and `level` columns; `level` is an integer from 0 to 4. The audit script supports `.jpeg`, `.jpg`, and `.png` images. Image IDs must end in `_left` or `_right` for the split script to derive patient IDs.
+Image IDs must end in `_left` or `_right` so `02_split.py` can derive patient IDs and prevent eye leakage across splits.
 
-The scripts create split manifests under `data/splits/` and processed images under `data/processed/images/`. Audit, preprocessing, evaluation, and comparison outputs are written to `reports/`. These are generated/local artifacts and are ignored by Git.
+---
 
-## Setup and running
+## How to Run
 
-Use Python 3 and install PyTorch and torchvision for your hardware using the [official PyTorch installation selector](https://pytorch.org/get-started/locally/). Install the remaining packages:
+### 1. Data Preparation, Training & Evaluation
 
-```bash
-python -m pip install -r requirements.txt
-```
-
-Versions are not pinned yet. From the repository root, run the scripts in order:
+Run from the repository root in order:
 
 ```bash
 python scripts/01_audit.py
 python scripts/02_split.py
 python scripts/03_preprocess.py
 python scripts/04_validate.py
+
+# Train and evaluate EfficientNet-B0 (or replace with resnet18)
+python src/train.py --model efficientnet_b0
+python src/evaluate.py --model efficientnet_b0 --no-show
 ```
 
-After preparing the data, train and evaluate a model:
+Checkpoints and Optuna trial logs are written to `models/<model>/`; metrics, predictions, classification reports, and confusion matrices go to `reports/`.
+
+### 2. Spark Metadata Audit
 
 ```bash
-python src/train.py --model efficientnet_b0
-python src/evaluate.py --model efficientnet_b0
+python scripts/05_spark_audit.py
+python scripts/05_spark_audit.py --partitions 8 --shuffle-partitions 16
 ```
 
-Use `resnet18` instead of `efficientnet_b0` to run the other model. Training checkpoints and Optuna results are written under `models/<model-name>/`.
+Outputs are written to `reports/spark/` (`manifest.parquet/`, `tables/*.csv`, `spark_audit_summary.json`, `spark_audit_report.md`, and `baseline_fingerprint.json`). See [docs/spark_audit.md](docs/spark_audit.md) for details.
 
-**Before running from a clone:** the scripts currently hard-code `D:\DiabeticRetinopathy` as the project directory. Update the `PROJECT` value in the scripts and in `src/train.py` and `src/evaluate.py` to your checkout location. The manifests generated by the audit and preprocessing stages also contain local paths; regenerate them on your machine rather than reusing someone else's manifests.
+### 3. Grad-CAM Explainability & Error Analysis
 
-## Repository contents
+```bash
+# 1. Fit ordinal pseudo-probability temperature on the validation set
+python src/explain.py calibrate --model efficientnet_b0
+
+# 2. Generate a Grad-CAM overlay for one processed image
+python src/explain.py image --model efficientnet_b0 --image data/processed/images/<image_id>.jpg
+
+# 3. Run misclassification analysis on test predictions
+python src/explain.py analyze --model efficientnet_b0
+```
+
+Outputs go to `reports/explainability/`. See [docs/explainability.md](docs/explainability.md).
+
+### 4. Python SDK
+
+```python
+from diabetic_retinopathy import DRClient
+
+with DRClient(model_path="models/efficientnet_b0/best_model.pth") as client:
+    result = client.predict("retina.png")
+    print(result.grade, result.grade_name, result.score, result.confidence)
+
+    explanation = client.explain("retina.png")
+    explanation.save_overlay("overlay.png")
+```
+
+See [examples/sdk_usage.py](examples/sdk_usage.py) and [sdk/README.md](sdk/README.md).
+
+### 5. Web UI & REST API
+
+Launch both the interactive Web UI and the FastAPI service from the repository root:
+
+```bash
+python scripts/run_web.py
+```
+
+Or pass custom options:
+
+```bash
+python scripts/run_web.py --model models/resnet18/best_model.pth --device cpu --port 8000
+```
+
+Then open:
+- **Web UI:** <http://127.0.0.1:8000/> — drag-and-drop retinal image upload, predicted grade & severity gauge, ordinal probability bars, and side-by-side Grad-CAM heatmap/overlay viewer with PNG download.
+- **Swagger API Docs:** <http://127.0.0.1:8000/docs>
+
+If no trained checkpoint is present yet, the Web UI and `/health` start in degraded mode and explain how to provide `best_model.pth`. See [api/README.md](api/README.md) for all `DR_API_*` environment variables, error schemas, and `curl` examples.
+
+### 6. Automated Tests (No Dataset Required)
+
+Run the CPU-only synthetic test suite on any machine without the fundus dataset:
+
+```bash
+python -m pytest -v tests/
+```
+
+---
+
+## Repository Structure
 
 ```text
-preprocessing_config.json  Image preprocessing settings
-notebooks/                 EDA and model-comparison notebooks
-scripts/                   Audit, split, preprocess, and validation stages
-src/                       Dataset loading, training, and evaluation
-data/                      Local dataset, manifests, and processed images (ignored)
-models/                    Local checkpoints and tuning outputs (ignored)
-reports/                   Generated reports, metrics, and figures (ignored)
-downloads/                 Local source archives (ignored)
+preprocessing_config.json  Target preprocessing settings (640x640 RGB JPEG)
+requirements.txt           Core ML, notebook, and PySpark dependencies
+configs/                   Explainability and Spark audit configuration JSONs
+scripts/                   Audit, split, preprocess, validate, Spark audit, and Web UI launcher
+src/                       Dataset loading, training, evaluation, Grad-CAM, and error analysis
+sdk/                       Installable Python SDK (diabetic-retinopathy-sdk)
+api/                       FastAPI service and built-in Web UI (api/app/static/index.html)
+spark/                     PySpark Parquet manifest builder and metadata auditor
+notebooks/                 EDA, model comparison, and explainability notebooks
+examples/                  SDK usage script
+docs/                      Project audit, roadmap, explainability, and Spark documentation
+tests/                     CPU-only synthetic pytest suite (pipeline, XAI/SDK, API/UI, Spark)
+data/                      Local dataset, splits, and processed images (git-ignored)
+models/                    Local checkpoints and Optuna studies (git-ignored)
+reports/                   Generated metrics, plots, and audit outputs (git-ignored)
 ```
-
-## Model files and GitHub
-
-Model checkpoints (`.pth`) are not committed: they are generated by the training script, can be tens of megabytes, and are better distributed separately from source history. To share a trained model, publish a versioned GitHub Release asset or a model-hosting page, include the evaluation details and a checksum, and link to it from this README. Git LFS is another option if the repository explicitly needs versioned model files and its storage/bandwidth limits are understood. Do not upload private, restricted, or patient-identifiable data.
-
-For a recruiter-facing project, keep the repository reproducible and easy to scan: explain the problem and your approach, show honest held-out results, include a few useful visualizations or a demo, document setup and known limitations, and link to any hosted model or short walkthrough. Avoid checking in large raw/generated artifacts; make the important result summaries visible in the README.

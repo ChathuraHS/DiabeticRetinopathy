@@ -1,4 +1,5 @@
 import argparse
+import os
 from pathlib import Path
 import gc
 import numpy as np
@@ -15,7 +16,7 @@ from tqdm import tqdm
 from dataset import RetinopathyDataset, TRAIN_TRANSFORM, TEST_TRANSFORM
 
 
-PROJECT = Path(r"D:\DiabeticRetinopathy")
+PROJECT = Path(os.environ.get("DR_PROJECT_ROOT", Path(__file__).resolve().parents[1]))
 
 TRAIN_CSV = PROJECT / "data/splits/train.csv"
 VAL_CSV = PROJECT / "data/splits/validation.csv"

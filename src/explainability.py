@@ -80,7 +80,11 @@ def load_config(path: str | Path = CONFIG_PATH) -> dict:
 
 def project_root(config: dict) -> Path:
     """Return the data/project root. ``DR_PROJECT_ROOT`` overrides the config value."""
-    return Path(os.environ.get("DR_PROJECT_ROOT") or config["project_root"])
+    raw = os.environ.get("DR_PROJECT_ROOT") or config["project_root"]
+    root = Path(raw)
+    if not root.is_absolute():
+        return (CONFIG_PATH.parents[1] / root).resolve()
+    return root
 
 
 def resolve_path(config: dict, key: str) -> Path:
